@@ -1,0 +1,81 @@
+
+import { NextRequest, NextResponse } from "next/server";
+
+import {
+  createCategory,
+  getAllCategories,
+} from "@/backend/services/category.service";
+
+import { createCategorySchema } from "@/backend/validations/category.validation";
+
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url);
+
+    const includeInactive =
+      searchParams.get("includeInactive") === "true";
+
+    const categories = await getAllCategories(includeInactive);
+
+    return NextResponse.json({
+      success: true,
+      data: categories,
+    });
+  } catch (error) {
+    console.error("Fetch categories error:", error);
+
+    return NextResponse.json(
+      { success: false, message: "Failed to fetch categories" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    const validation = createCategorySchema.safeParse(body);
+
+    if (!validation.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Invalid category data",
+          errors: validation.error.flatten(),
+        },
+        { status: 400 }
+      );
+    }
+
+    const category = await createCategory(validation.data);
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Category created successfully",
+        data: category,
+      },
+      { status: 201 }
+    );
+  } catch (error: unknown) {
+    console.error("Create category error:", error);
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === 11000
+    ) {
+      return NextResponse.json(
+        { success: false, message: "Category already exists" },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json(
+      { success: false, message: "Failed to create category" },
+      { status: 500 }
+    );
+  }
+}
