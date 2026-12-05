@@ -7,6 +7,10 @@ import {
 } from "@/backend/services/category.service";
 
 import { createCategorySchema } from "@/backend/validations/category.validation";
+import {
+  getAuthorizationError,
+} from "@/backend/middleware/auth.middleware";
+import { requireAdmin } from "@/backend/middleware/admin.middleware";
 
 export async function GET(request: NextRequest) {
   try {
@@ -33,6 +37,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    await requireAdmin();
     const body = await request.json();
 
     const validation = createCategorySchema.safeParse(body);
@@ -60,6 +65,14 @@ export async function POST(request: NextRequest) {
     );
   } catch (error: unknown) {
     console.error("Create category error:", error);
+
+    const authorizationError = getAuthorizationError(error);
+    if (authorizationError) {
+      return NextResponse.json(
+        { success: false, message: authorizationError.message },
+        { status: authorizationError.status }
+      );
+    }
 
     if (
       typeof error === "object" &&

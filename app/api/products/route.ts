@@ -7,6 +7,10 @@ import {
 } from "@/backend/services/product.service";
 
 import { createProductSchema } from "@/backend/validations/product.validation";
+import {
+  getAuthorizationError,
+} from "@/backend/middleware/auth.middleware";
+import { requireAdmin } from "@/backend/middleware/admin.middleware";
 
 export async function GET(request: NextRequest) {
   try {
@@ -45,6 +49,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    await requireAdmin();
     const body = await request.json();
 
     const validation = createProductSchema.safeParse(body);
@@ -72,6 +77,14 @@ export async function POST(request: NextRequest) {
     );
   } catch (error: unknown) {
     console.error("Create product error:", error);
+
+    const authorizationError = getAuthorizationError(error);
+    if (authorizationError) {
+      return NextResponse.json(
+        { success: false, message: authorizationError.message },
+        { status: authorizationError.status }
+      );
+    }
 
     if (
       typeof error === "object" &&

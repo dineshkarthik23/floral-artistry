@@ -3,7 +3,7 @@ import { Types } from "mongoose";
 import Category from "@/backend/models/Category"; 
 
 import { connectDB } from "@/backend/config/db";
-import Product, { IProduct } from "@/backend/models/Product";
+import Product from "@/backend/models/Product";
 import {
   CreateProductInput,
   UpdateProductInput,
@@ -36,7 +36,7 @@ export async function getAllProducts(
 ) {
   await connectDB();
 
-  const filter = { isActive: true } as Record<string, any>;
+  const filter: Record<string, unknown> = { isActive: true };
 
   if (search.trim()) {
     filter.name = { $regex: search.trim(), $options: "i" };

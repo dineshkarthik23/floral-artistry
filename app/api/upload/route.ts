@@ -1,6 +1,10 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { uploadImage } from "@/backend/services/upload.service";
+import {
+  getAuthorizationError,
+} from "@/backend/middleware/auth.middleware";
+import { requireAdmin } from "@/backend/middleware/admin.middleware";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; 
 
@@ -12,6 +16,7 @@ const ALLOWED_TYPES = [
 
 export async function POST(request: NextRequest) {
   try {
+    await requireAdmin();
     const formData = await request.formData();
     const file = formData.get("file");
 
@@ -65,6 +70,14 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.error("Image upload error:", error);
+
+    const authorizationError = getAuthorizationError(error);
+    if (authorizationError) {
+      return NextResponse.json(
+        { success: false, message: authorizationError.message },
+        { status: authorizationError.status }
+      );
+    }
 
     return NextResponse.json(
       { success: false, message: "Image upload failed" },
