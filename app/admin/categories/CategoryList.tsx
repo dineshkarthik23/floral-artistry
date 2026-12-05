@@ -21,8 +21,18 @@ type CategoriesResponse = {
   message?: string;
 };
 
+type CategoryStatusTarget = {
+  category: Category;
+  action: "deactivate" | "reactivate";
+};
+
+type StatusResponse = {
+  success: boolean;
+  message?: string;
+};
+
 async function fetchCategories(signal?: AbortSignal) {
-  const response = await fetch("/api/categories", { signal });
+  const response = await fetch("/api/categories?includeInactive=true", { signal });
   const payload = (await response.json()) as CategoriesResponse;
 
   if (!response.ok || !payload.success || !payload.data) {
@@ -86,6 +96,8 @@ export function CategoryList() {
   const [error, setError] = useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [statusTarget, setStatusTarget] = useState<CategoryStatusTarget | null>(null);
+  const [statusUpdatingId, setStatusUpdatingId] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -143,6 +155,49 @@ export function CategoryList() {
     }
   }
 
+  async function handleStatusConfirm() {
+    if (!statusTarget || statusUpdatingId) return;
+
+    const { category, action } = statusTarget;
+    setStatusUpdatingId(category._id);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/categories/${category._id}`, {
+        method: action === "deactivate" ? "DELETE" : "PATCH",
+        ...(action === "reactivate"
+          ? {
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ isActive: true }),
+            }
+          : {}),
+      });
+      const payload = (await response.json()) as StatusResponse;
+
+      if (!response.ok || !payload.success) {
+        throw new Error(
+          payload.message ??
+            `Unable to ${action === "deactivate" ? "deactivate" : "reactivate"} category`
+        );
+      }
+
+      const data = await fetchCategories();
+      setCategories(data);
+      setStatusTarget(null);
+      setSuccessMessage(
+        `${category.name} ${action === "deactivate" ? "deactivated" : "reactivated"} successfully.`
+      );
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to update category status"
+      );
+    } finally {
+      setStatusUpdatingId(null);
+    }
+  }
+
   function clearSearch() {
     setSearch("");
   }
@@ -162,6 +217,70 @@ export function CategoryList() {
 
   return (
     <div>
+      {statusTarget ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/40 px-5 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !statusUpdatingId) {
+              setStatusTarget(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="category-status-title"
+            className="w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-[0_24px_80px_rgba(45,39,36,0.2)] sm:p-8"
+          >
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--gold-dark)]">
+              Store workspace
+            </p>
+            <h2
+              id="category-status-title"
+              className="mt-2 font-serif text-3xl tracking-[-0.04em] text-[var(--ink)]"
+            >
+              {statusTarget.action === "deactivate"
+                ? "Deactivate category?"
+                : "Reactivate category?"}
+            </h2>
+            <p className="mt-4 text-sm leading-6 text-[var(--muted)]">
+              {statusTarget.action === "deactivate" ? (
+                <>
+                  Are you sure you want to deactivate <strong className="text-[var(--ink)]">{statusTarget.category.name}</strong>? Existing product references will remain intact, but new products cannot be assigned to it until it is reactivated.
+                </>
+              ) : (
+                <>
+                  Are you sure you want to reactivate <strong className="text-[var(--ink)]">{statusTarget.category.name}</strong>? It will become available for new product assignments again.
+                </>
+              )}
+            </p>
+            <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={Boolean(statusUpdatingId)}
+                onClick={() => setStatusTarget(null)}
+                className="min-h-12 rounded-full border border-[var(--line-strong)] px-6 text-sm text-[var(--brown)] transition-colors hover:border-[var(--gold)] hover:bg-[var(--blush)] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(statusUpdatingId)}
+                onClick={() => void handleStatusConfirm()}
+                className="min-h-12 rounded-full bg-[var(--ink)] px-6 text-sm font-medium text-[var(--ivory)] transition-colors hover:bg-[var(--brown)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {statusUpdatingId
+                  ? "Updating…"
+                  : statusTarget.action === "deactivate"
+                    ? "Deactivate"
+                    : "Reactivate"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
+
       {isAddOpen || editingCategory ? (
         <CategoryModal
           mode={editingCategory ? "edit" : "add"}
@@ -304,6 +423,19 @@ export function CategoryList() {
                     className="mt-4 rounded-full border border-[var(--line-strong)] px-4 py-2 text-xs font-medium text-[var(--brown)] transition-colors hover:border-[var(--gold)] hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
                   >
                     Edit category
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(statusUpdatingId)}
+                    onClick={() =>
+                      setStatusTarget({
+                        category,
+                        action: category.isActive ? "deactivate" : "reactivate",
+                      })
+                    }
+                    className="ml-2 mt-4 rounded-full border border-[var(--line-strong)] px-4 py-2 text-xs font-medium text-[var(--brown)] transition-colors hover:border-[var(--gold)] hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {category.isActive ? "Deactivate" : "Reactivate"}
                   </button>
                 </div>
               </article>

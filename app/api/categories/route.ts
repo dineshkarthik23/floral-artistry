@@ -12,15 +12,30 @@ import {
 } from "@/backend/middleware/auth.middleware";
 import { requireAdmin } from "@/backend/middleware/admin.middleware";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const categories = await getAllCategories();
+    const { searchParams } = new URL(request.url);
+    const includeInactive = searchParams.get("includeInactive") === "true";
+
+    if (includeInactive) {
+      await requireAdmin();
+    }
+
+    const categories = await getAllCategories(includeInactive);
 
     return NextResponse.json({
       success: true,
       data: categories,
     });
   } catch (error) {
+    const authorizationError = getAuthorizationError(error);
+    if (authorizationError) {
+      return NextResponse.json(
+        { success: false, message: authorizationError.message },
+        { status: authorizationError.status }
+      );
+    }
+
     console.error("Fetch categories error:", error);
 
     return NextResponse.json(

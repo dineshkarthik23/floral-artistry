@@ -42,10 +42,10 @@ export async function createCategory(data: CreateCategoryInput) {
   });
 }
 
-export async function getAllCategories() {
+export async function getAllCategories(includeInactive = false) {
   await connectDB();
 
-  return Category.find({ isActive: true })
+  return Category.find(includeInactive ? {} : { isActive: true })
     .sort({ sortOrder: 1, createdAt: -1 })
     .lean();
 }
