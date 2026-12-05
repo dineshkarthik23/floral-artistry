@@ -11,6 +11,8 @@ import {
 import { slugify } from "@/backend/utils/slugify";
 import { ApiError } from "@/backend/utils/api-error";
 
+export type ProductSort = "newest" | "price-asc" | "price-desc";
+
 export async function createProduct(data: CreateProductInput) {
   await connectDB();
 
@@ -43,26 +45,55 @@ export async function getAllProducts(
   limit = 12,
   search = "",
   category = "",
-  includeInactive = false
+  includeInactive = false,
+  sortOrder: ProductSort = "newest"
 ) {
   await connectDB();
 
   const filter: Record<string, unknown> = includeInactive ? {} : { isActive: true };
 
+  if (!includeInactive) {
+    filter.category = { $in: await Category.find({ isActive: true }).distinct("_id") };
+  }
+
   if (search.trim()) {
     filter.name = { $regex: search.trim(), $options: "i" };
   }
 
-  if (category && Types.ObjectId.isValid(category)) {
-    filter.category = new Types.ObjectId(category);
+  if (category) {
+    if (!Types.ObjectId.isValid(category)) {
+      if (!includeInactive) filter.category = { $in: [] };
+    } else if (!includeInactive) {
+      const activeCategory = await Category.exists({
+        _id: category,
+        isActive: true,
+      });
+      filter.category = activeCategory
+        ? new Types.ObjectId(category)
+        : { $in: [] };
+    } else {
+      filter.category = new Types.ObjectId(category);
+    }
   }
+
+  const mongoSort: Record<string, 1 | -1> =
+    sortOrder === "price-asc"
+      ? { pricePaise: 1 as const }
+      : sortOrder === "price-desc"
+        ? { pricePaise: -1 as const }
+        : { createdAt: -1 as const };
 
   const skip = (page - 1) * limit;
 
   const [products, total] = await Promise.all([
     Product.find(filter)
-      .populate({path: "category", model: Category, select: "name slug",})
-      .sort({ createdAt: -1 })
+      .populate({
+        path: "category",
+        model: Category,
+        select: "name slug",
+        match: includeInactive ? undefined : { isActive: true },
+      })
+      .sort(mongoSort)
       .skip(skip)
       .limit(limit)
       .lean(),
@@ -81,6 +112,27 @@ export async function getAllProducts(
   };
 }
 
+export async function getFeaturedProducts(limit = 3) {
+  await connectDB();
+
+  const activeCategoryIds = await Category.find({ isActive: true }).distinct("_id");
+
+  return Product.find({
+    isActive: true,
+    isFeatured: true,
+    category: { $in: activeCategoryIds },
+  })
+    .populate({
+      path: "category",
+      model: Category,
+      select: "name slug",
+      match: { isActive: true },
+    })
+    .sort({ createdAt: -1 })
+    .limit(Math.min(12, Math.max(1, limit)))
+    .lean();
+}
+
 export async function getProductById(id: string) {
   await connectDB();
 
@@ -93,6 +145,45 @@ export async function getProductById(id: string) {
     isActive: true,
   })
     .populate({path: "category", model: Category, select: "name slug",})
+    .lean();
+}
+
+export async function getRelatedProducts(
+  categoryId: string,
+  excludeProductId: string,
+  limit = 4
+) {
+  await connectDB();
+
+  if (
+    !Types.ObjectId.isValid(categoryId) ||
+    !Types.ObjectId.isValid(excludeProductId)
+  ) {
+    return [];
+  }
+
+  const activeCategory = await Category.exists({
+    _id: categoryId,
+    isActive: true,
+  });
+
+  if (!activeCategory) {
+    return [];
+  }
+
+  return Product.find({
+    _id: { $ne: new Types.ObjectId(excludeProductId) },
+    category: new Types.ObjectId(categoryId),
+    isActive: true,
+  })
+    .populate({
+      path: "category",
+      model: Category,
+      select: "name slug",
+      match: { isActive: true },
+    })
+    .sort({ createdAt: -1 })
+    .limit(Math.min(8, Math.max(1, limit)))
     .lean();
 }
 

@@ -5,6 +5,7 @@ import {
   createProduct,
   getAllProducts,
 } from "@/backend/services/product.service";
+import type { ProductSort } from "@/backend/services/product.service";
 
 import { createProductSchema } from "@/backend/validations/product.validation";
 import {
@@ -26,6 +27,11 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get("search") || "";
     const category = searchParams.get("category") || "";
     const includeInactive = searchParams.get("includeInactive") === "true";
+    const requestedSort = searchParams.get("sort");
+    const sort: ProductSort =
+      requestedSort === "price-asc" || requestedSort === "price-desc"
+        ? requestedSort
+        : "newest";
 
     if (includeInactive) {
       await requireAdmin();
@@ -36,7 +42,8 @@ export async function GET(request: NextRequest) {
       limit,
       search,
       category,
-      includeInactive
+      includeInactive,
+      sort
     );
 
     return NextResponse.json({

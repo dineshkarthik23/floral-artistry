@@ -6,7 +6,7 @@ import { useState } from "react";
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "@/components/Icons";
 
 const navigation = [
-  { label: "Shop", href: "#collections" },
+  { label: "Shop", href: "/products" },
   { label: "Collections", href: "#collections" },
   { label: "Our story", href: "#story" },
   { label: "Journal", href: "#journal" },

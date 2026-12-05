@@ -7,6 +7,7 @@ type ProductCardProps = {
   price?: string;
   imageUrl?: string;
   href?: string;
+  outOfStock?: boolean;
 };
 
 export function ProductCard({
@@ -14,7 +15,8 @@ export function ProductCard({
   category,
   price,
   imageUrl,
-  href = "#",
+  href = "#featured",
+  outOfStock = false,
 }: ProductCardProps) {
   return (
     <Link href={href} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--gold)]">
@@ -33,6 +35,11 @@ export function ProductCard({
         <span className="absolute left-4 top-4 rounded-full bg-[var(--ivory)]/85 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--brown)]">
           {category}
         </span>
+        {outOfStock ? (
+          <span className="absolute bottom-4 left-4 rounded-full bg-[var(--ink)]/85 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[var(--ivory)]">
+            Sold out
+          </span>
+        ) : null}
       </div>
       <div className="flex items-start justify-between gap-4 px-1 pt-4">
         <h3 className="font-serif text-xl text-[var(--ink)]">{name}</h3>
