@@ -2,6 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { CategoryModal } from "@/app/admin/categories/AddCategoryModal";
+import { Button } from "@/components/Button";
+
 type Category = {
   _id: string;
   name: string;
@@ -17,6 +20,17 @@ type CategoriesResponse = {
   data?: Category[];
   message?: string;
 };
+
+async function fetchCategories(signal?: AbortSignal) {
+  const response = await fetch("/api/categories", { signal });
+  const payload = (await response.json()) as CategoriesResponse;
+
+  if (!response.ok || !payload.success || !payload.data) {
+    throw new Error(payload.message ?? "Unable to load categories");
+  }
+
+  return payload.data;
+}
 
 function CategoryImage({ category }: { category: Category }) {
   const [hasError, setHasError] = useState(false);
@@ -70,6 +84,9 @@ export function CategoryList() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -79,16 +96,8 @@ export function CategoryList() {
       setError(null);
 
       try {
-        const response = await fetch("/api/categories", {
-          signal: controller.signal,
-        });
-        const payload = (await response.json()) as CategoriesResponse;
-
-        if (!response.ok || !payload.success || !payload.data) {
-          throw new Error(payload.message ?? "Unable to load categories");
-        }
-
-        setCategories(payload.data);
+        const data = await fetchCategories(controller.signal);
+        setCategories(data);
       } catch (requestError) {
         if (requestError instanceof DOMException && requestError.name === "AbortError") {
           return;
@@ -112,6 +121,36 @@ export function CategoryList() {
     return () => controller.abort();
   }, []);
 
+  async function handleCategorySaved(message: string) {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const data = await fetchCategories();
+      setCategories(data);
+      setIsAddOpen(false);
+      setEditingCategory(null);
+      setSuccessMessage(message);
+    } catch (requestError) {
+      setError(
+        requestError instanceof Error
+          ? requestError.message
+          : "The category was saved, but the list could not be refreshed"
+      );
+      throw requestError;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function clearSearch() {
+    setSearch("");
+  }
+
+  /*
+   * The category GET endpoint intentionally returns active categories only.
+   * Client-side filtering therefore never introduces inactive records.
+   */
   const normalizedSearch = search.trim().toLowerCase();
   const filteredCategories = normalizedSearch
     ? categories.filter(
@@ -123,11 +162,24 @@ export function CategoryList() {
 
   return (
     <div>
+      {isAddOpen || editingCategory ? (
+        <CategoryModal
+          mode={editingCategory ? "edit" : "add"}
+          category={editingCategory ?? undefined}
+          existingCategories={categories.map(({ _id, name }) => ({ _id, name }))}
+          onClose={() => {
+            setIsAddOpen(false);
+            setEditingCategory(null);
+          }}
+          onSaved={handleCategorySaved}
+        />
+      ) : null}
+
       <div className="border-b border-[var(--line)] pb-8">
         <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--gold-dark)]">
           Store workspace
         </p>
-        <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-3 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-serif text-4xl tracking-[-0.05em] text-[var(--ink)] sm:text-5xl">
               Categories
@@ -136,20 +188,37 @@ export function CategoryList() {
               Keep the collection organized with clear, thoughtful groupings.
             </p>
           </div>
-          {!loading && !error ? (
-            <p className="text-sm text-[var(--muted)]">
-              {filteredCategories.length} of {categories.length}{" "}
-              {categories.length === 1 ? "category" : "categories"}
-            </p>
-          ) : null}
+          <Button
+            type="button"
+            onClick={() => {
+              setEditingCategory(null);
+              setIsAddOpen(true);
+            }}
+          >
+            Add category
+          </Button>
         </div>
       </div>
 
+      {successMessage ? (
+        <div className="mt-6 flex items-center justify-between gap-4 rounded-xl border border-[#9fbe9f]/50 bg-[#e4eee4] px-4 py-3 text-sm text-[#3f6944]" role="status">
+          <span>{successMessage}</span>
+          <button
+            type="button"
+            onClick={() => setSuccessMessage(null)}
+            className="text-lg leading-none text-[#3f6944]"
+            aria-label="Dismiss success message"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+
       <div className="mt-8">
-        <label htmlFor="category-search" className="sr-only">
-          Search categories by name or slug
-        </label>
         <div className="flex flex-col gap-3 sm:flex-row">
+          <label htmlFor="category-search" className="sr-only">
+            Search categories by name or slug
+          </label>
           <input
             id="category-search"
             type="search"
@@ -161,7 +230,7 @@ export function CategoryList() {
           {search ? (
             <button
               type="button"
-              onClick={() => setSearch("")}
+              onClick={clearSearch}
               className="min-h-12 rounded-full border border-[var(--line-strong)] px-5 text-sm text-[var(--brown)] transition-colors hover:border-[var(--gold)] hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
             >
               Clear
@@ -226,6 +295,16 @@ export function CategoryList() {
                   <p className="mt-3 line-clamp-2 text-sm leading-6 text-[var(--muted)]">
                     {category.description || "No description provided."}
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsAddOpen(false);
+                      setEditingCategory(category);
+                    }}
+                    className="mt-4 rounded-full border border-[var(--line-strong)] px-4 py-2 text-xs font-medium text-[var(--brown)] transition-colors hover:border-[var(--gold)] hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
+                  >
+                    Edit category
+                  </button>
                 </div>
               </article>
             ))}
