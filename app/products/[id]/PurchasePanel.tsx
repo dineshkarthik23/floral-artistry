@@ -1,10 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-export function PurchasePanel({ stock }: { stock: number }) {
+import { useCart } from "@/components/cart/CartProvider";
+
+type PurchasePanelProps = {
+  productId: string;
+  name: string;
+  slug?: string;
+  image?: string;
+  pricePaise: number;
+  stock: number;
+};
+
+export function PurchasePanel({
+  productId,
+  name,
+  slug,
+  image,
+  pricePaise,
+  stock,
+}: PurchasePanelProps) {
+  const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const outOfStock = stock <= 0;
 
   function decrease() {
@@ -15,6 +36,29 @@ export function PurchasePanel({ stock }: { stock: number }) {
   function increase() {
     setQuantity((current) => Math.min(stock, current + 1));
     setMessage(null);
+  }
+
+  function handleAddToCart() {
+    if (outOfStock || quantity < 1 || quantity > stock || addingRef.current) {
+      return;
+    }
+
+    addingRef.current = true;
+    setAdding(true);
+    addItem({
+      productId,
+      quantity,
+      name,
+      ...(slug ? { slug } : {}),
+      ...(image ? { image } : {}),
+      pricePaise,
+    });
+    setMessage(`${name} added to your cart.`);
+
+    window.setTimeout(() => {
+      addingRef.current = false;
+      setAdding(false);
+    }, 800);
   }
 
   return (
@@ -31,7 +75,7 @@ export function PurchasePanel({ stock }: { stock: number }) {
         <div className="pt-5 text-sm text-[var(--muted)]">{outOfStock ? "Currently sold out" : `${stock} available`}</div>
       </div>
 
-      <button type="button" disabled={outOfStock} onClick={() => setMessage("Cart functionality is coming soon.")} className="mt-6 min-h-14 w-full rounded-full bg-[var(--ink)] px-7 text-sm font-medium text-[var(--ivory)] transition-colors hover:bg-[var(--brown)] disabled:cursor-not-allowed disabled:opacity-50">{outOfStock ? "Sold out" : "Add to cart (coming soon)"}</button>
+      <button type="button" disabled={outOfStock || adding} onClick={handleAddToCart} className="mt-6 min-h-14 w-full rounded-full bg-[var(--ink)] px-7 text-sm font-medium text-[var(--ivory)] transition-colors hover:bg-[var(--brown)] disabled:cursor-not-allowed disabled:opacity-50">{outOfStock ? "Sold out" : adding ? "Added to cart" : "Add to cart"}</button>
       {message ? <p className="mt-3 text-center text-sm text-[var(--muted)]" role="status">{message}</p> : null}
     </div>
   );

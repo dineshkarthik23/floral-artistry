@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "@/components/Icons";
+import { useCart } from "@/components/cart/CartProvider";
 
 const navigation = [
   { label: "Shop", href: "/products" },
@@ -14,6 +15,7 @@ const navigation = [
 
 export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { itemCount, hydrated } = useCart();
 
   return (
     <header className="relative z-20 border-b border-[var(--line)] bg-[var(--ivory)]/95 backdrop-blur">
@@ -52,11 +54,16 @@ export function Header() {
             <UserIcon />
           </Link>
           <Link
-            href="#cart"
+            href="/cart"
             aria-label="Shopping bag"
-            className="rounded-full p-3 transition-colors hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
+            className="relative rounded-full p-3 transition-colors hover:bg-[var(--blush)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--gold)]"
           >
             <BagIcon />
+            {hydrated && itemCount > 0 ? (
+              <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brown)] px-1 text-[10px] font-semibold leading-none text-[var(--ivory)]" aria-label={`${itemCount} items in cart`}>
+                {itemCount > 99 ? "99+" : itemCount}
+              </span>
+            ) : null}
           </Link>
           <button
             type="button"

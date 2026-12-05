@@ -62,6 +62,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
     url: image.url,
     publicId: image.publicId,
   }));
+  const primaryImage = product.images.find((image) => image.isPrimary) ?? product.images[0];
   const compareAtPrice = product.compareAtPricePaise;
   const hasDiscount = compareAtPrice !== undefined && compareAtPrice > product.pricePaise;
   const discountPercentage = hasDiscount
@@ -83,7 +84,14 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
               {hasDiscount ? <><span className="text-base text-[var(--muted)] line-through">{currencyFormatter.format(compareAtPrice / 100)}</span><span className="rounded-full bg-[var(--blush)] px-3 py-1 text-xs font-medium text-[var(--brown)]">Save {discountPercentage}%</span></> : null}
             </div>
             <p className="mt-8 whitespace-pre-line text-base leading-8 text-[var(--muted)]">{product.description}</p>
-            <PurchasePanel stock={product.stock} />
+            <PurchasePanel
+              productId={String(product._id)}
+              name={product.name}
+              slug={product.slug}
+              image={primaryImage?.url}
+              pricePaise={product.pricePaise}
+              stock={product.stock}
+            />
           </div>
         </div>
       </main>
