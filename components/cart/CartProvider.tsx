@@ -10,6 +10,7 @@ import {
   useReducer,
   useState,
 } from "react";
+import { getSession } from "next-auth/react";
 
 import type {
   CartAction,
@@ -84,8 +85,24 @@ function sanitizeStoredCart(value: unknown): CartState {
   return { items };
 }
 
+function mergeCartItems(savedCart: CartState, guestCart: CartState): CartState {
+  const merged = new Map(savedCart.items.map((item) => [item.productId, item]));
+  for (const guestItem of guestCart.items) {
+    const savedItem = merged.get(guestItem.productId);
+    merged.set(
+      guestItem.productId,
+      savedItem
+        ? { ...savedItem, ...guestItem, quantity: Math.max(savedItem.quantity, guestItem.quantity) }
+        : guestItem
+    );
+  }
+  return { items: Array.from(merged.values()) };
+}
+
 function cartReducer(state: CartState, action: CartAction): CartState {
   switch (action.type) {
+    case "SET_ITEMS":
+      return { items: action.items };
     case "ADD_ITEM": {
       if (!isValidProductId(action.item.productId) || !isValidQuantity(action.item.quantity)) {
         return state;
@@ -129,39 +146,73 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(cartReducer, initialState);
   const [hydrated, setHydrated] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    try {
-      const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
-      if (storedValue) {
-        dispatch({
-          type: "CLEAR_CART",
-        });
-        const parsedValue: unknown = JSON.parse(storedValue);
-        const storedState = sanitizeStoredCart(parsedValue);
-        for (const item of storedState.items) {
-          dispatch({ type: "ADD_ITEM", item });
+    let cancelled = false;
+
+    async function hydrateCart() {
+      let guestCart = initialState;
+      try {
+        const storedValue = window.localStorage.getItem(CART_STORAGE_KEY);
+        if (storedValue) guestCart = sanitizeStoredCart(JSON.parse(storedValue) as unknown);
+      } catch {
+        // Ignore unavailable storage and malformed data; the cart starts empty.
+      }
+
+      const session = await getSession();
+      if (cancelled) return;
+
+      const currentUserId = session?.user?.id ?? null;
+      let nextCart = guestCart;
+      if (currentUserId) {
+        const userKey = `${CART_STORAGE_KEY}:user:${currentUserId}`;
+        try {
+          const storedUserCart = window.localStorage.getItem(userKey);
+          const userCart = storedUserCart
+            ? sanitizeStoredCart(JSON.parse(storedUserCart) as unknown)
+            : initialState;
+          nextCart = mergeCartItems(userCart, guestCart);
+          window.localStorage.removeItem(CART_STORAGE_KEY);
+        } catch {
+          nextCart = guestCart;
         }
       }
-    } catch {
-      // Ignore unavailable storage and malformed data; the cart starts empty.
-    } finally {
+
+      dispatch({ type: "SET_ITEMS", items: nextCart.items });
+      setUserId(currentUserId);
       setHydrated(true);
     }
+
+    void hydrateCart();
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
     if (!hydrated) return;
 
     try {
+      const storageKey = userId
+        ? `${CART_STORAGE_KEY}:user:${userId}`
+        : CART_STORAGE_KEY;
       window.localStorage.setItem(
-        CART_STORAGE_KEY,
+        storageKey,
         JSON.stringify({ version: CART_STORAGE_VERSION, items: state.items })
       );
     } catch {
       // Storage can be unavailable or full; in-memory cart behavior continues.
     }
-  }, [hydrated, state.items]);
+  }, [hydrated, state.items, userId]);
+
+  useEffect(() => {
+    function clearOnLogout() {
+      dispatch({ type: "CLEAR_CART" });
+      setUserId(null);
+    }
+
+    window.addEventListener("floral-artistry:logout", clearOnLogout);
+    return () => window.removeEventListener("floral-artistry:logout", clearOnLogout);
+  }, []);
 
   const value = useMemo<CartContextValue>(() => {
     const itemCount = state.items.reduce((total, item) => total + item.quantity, 0);

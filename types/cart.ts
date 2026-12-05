@@ -12,6 +12,7 @@ export type CartState = {
 };
 
 export type CartAction =
+  | { type: "SET_ITEMS"; items: CartItem[] }
   | { type: "ADD_ITEM"; item: CartItem }
   | { type: "REMOVE_ITEM"; productId: string }
   | { type: "UPDATE_QUANTITY"; productId: string; quantity: number }

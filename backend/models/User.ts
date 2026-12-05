@@ -12,6 +12,12 @@ export interface IUser {
   role: UserRole;
   isActive: boolean;
 
+  passwordResetTokenHash?: string;
+  passwordResetExpiresAt?: Date;
+  pendingEmail?: string;
+  emailChangeTokenHash?: string;
+  emailChangeExpiresAt?: Date;
+
   createdAt?: Date;
   updatedAt?: Date;
 }
@@ -54,6 +60,12 @@ const UserSchema = new Schema<IUser>(
       type: Boolean,
       default: true,
     },
+
+    passwordResetTokenHash: { type: String, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
+    pendingEmail: { type: String, select: false, lowercase: true, trim: true },
+    emailChangeTokenHash: { type: String, select: false },
+    emailChangeExpiresAt: { type: Date, select: false },
   },
   {
     timestamps: true,
