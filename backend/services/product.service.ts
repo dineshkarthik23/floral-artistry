@@ -42,11 +42,12 @@ export async function getAllProducts(
   page = 1,
   limit = 12,
   search = "",
-  category = ""
+  category = "",
+  includeInactive = false
 ) {
   await connectDB();
 
-  const filter: Record<string, unknown> = { isActive: true };
+  const filter: Record<string, unknown> = includeInactive ? {} : { isActive: true };
 
   if (search.trim()) {
     filter.name = { $regex: search.trim(), $options: "i" };
@@ -105,10 +106,12 @@ export async function updateProduct(
     return null;
   }
 
-  const existingProduct = await Product.findOne({
-    _id: id,
-    isActive: true,
-  })
+  const reactivating = data.isActive === true;
+  const productFilter = reactivating
+    ? { _id: id }
+    : { _id: id, isActive: true };
+
+  const existingProduct = await Product.findOne(productFilter)
     .select("pricePaise compareAtPricePaise")
     .lean();
 
@@ -142,7 +145,7 @@ export async function updateProduct(
   }
 
   return Product.findOneAndUpdate(
-    { _id: id, isActive: true },
+    productFilter,
     { $set: data },
     {
       returnDocument: "after",

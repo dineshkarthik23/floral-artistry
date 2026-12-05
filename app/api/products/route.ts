@@ -25,12 +25,18 @@ export async function GET(request: NextRequest) {
 
     const search = searchParams.get("search") || "";
     const category = searchParams.get("category") || "";
+    const includeInactive = searchParams.get("includeInactive") === "true";
+
+    if (includeInactive) {
+      await requireAdmin();
+    }
 
     const result = await getAllProducts(
       page,
       limit,
       search,
-      category
+      category,
+      includeInactive
     );
 
     return NextResponse.json({
@@ -39,6 +45,14 @@ export async function GET(request: NextRequest) {
       pagination: result.pagination,
     });
   } catch (error) {
+    const authorizationError = getAuthorizationError(error);
+    if (authorizationError) {
+      return NextResponse.json(
+        { success: false, message: authorizationError.message },
+        { status: authorizationError.status }
+      );
+    }
+
     console.error("Fetch products error:", error);
 
     return NextResponse.json(
