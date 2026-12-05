@@ -12,6 +12,7 @@ import {
   getAuthorizationError,
 } from "@/backend/middleware/auth.middleware";
 import { requireAdmin } from "@/backend/middleware/admin.middleware";
+import { ApiError } from "@/backend/utils/api-error";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -108,6 +109,13 @@ export async function PATCH(
     }
 
     console.error("Update product error:", error);
+
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.status }
+      );
+    }
 
     return NextResponse.json(
       { success: false, message: "Failed to update product" },

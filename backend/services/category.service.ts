@@ -42,12 +42,10 @@ export async function createCategory(data: CreateCategoryInput) {
   });
 }
 
-export async function getAllCategories(includeInactive = false) {
+export async function getAllCategories() {
   await connectDB();
 
-  const filter = includeInactive ? {} : { isActive: true };
-
-  return Category.find(filter)
+  return Category.find({ isActive: true })
     .sort({ sortOrder: 1, createdAt: -1 })
     .lean();
 }
@@ -59,7 +57,7 @@ export async function getCategoryById(id: string) {
     return null;
   }
 
-  return Category.findById(id).lean();
+  return Category.findOne({ _id: id, isActive: true }).lean();
 }
 
 export async function updateCategory(
@@ -85,7 +83,7 @@ export async function updateCategory(
     id,
     { $set: updateData },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );
@@ -101,6 +99,6 @@ export async function archiveCategory(id: string) {
   return Category.findByIdAndUpdate(
     id,
     { $set: { isActive: false } },
-    { new: true }
+    { returnDocument: "after" }
   );
 }

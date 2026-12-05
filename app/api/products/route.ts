@@ -11,6 +11,7 @@ import {
   getAuthorizationError,
 } from "@/backend/middleware/auth.middleware";
 import { requireAdmin } from "@/backend/middleware/admin.middleware";
+import { ApiError } from "@/backend/utils/api-error";
 
 export async function GET(request: NextRequest) {
   try {
@@ -83,6 +84,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { success: false, message: authorizationError.message },
         { status: authorizationError.status }
+      );
+    }
+
+    if (error instanceof ApiError) {
+      return NextResponse.json(
+        { success: false, message: error.message },
+        { status: error.status }
       );
     }
 

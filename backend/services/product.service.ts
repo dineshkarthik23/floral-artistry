@@ -9,9 +9,19 @@ import {
   UpdateProductInput,
 } from "@/backend/validations/product.validation";
 import { slugify } from "@/backend/utils/slugify";
+import { ApiError } from "@/backend/utils/api-error";
 
 export async function createProduct(data: CreateProductInput) {
   await connectDB();
+
+  const categoryExists = await Category.exists({
+    _id: data.category,
+    isActive: true,
+  });
+
+  if (!categoryExists) {
+    throw new ApiError(400, "Category not found or inactive");
+  }
 
   const baseSlug = slugify(data.name);
   let slug = baseSlug;
@@ -95,11 +105,47 @@ export async function updateProduct(
     return null;
   }
 
+  const existingProduct = await Product.findOne({
+    _id: id,
+    isActive: true,
+  })
+    .select("pricePaise compareAtPricePaise")
+    .lean();
+
+  if (!existingProduct) {
+    return null;
+  }
+
+  if (data.category) {
+    const categoryExists = await Category.exists({
+      _id: data.category,
+      isActive: true,
+    });
+
+    if (!categoryExists) {
+      throw new ApiError(400, "Category not found or inactive");
+    }
+  }
+
+  const nextPricePaise = data.pricePaise ?? existingProduct.pricePaise;
+  const nextCompareAtPricePaise =
+    data.compareAtPricePaise ?? existingProduct.compareAtPricePaise;
+
+  if (
+    nextCompareAtPricePaise !== undefined &&
+    nextCompareAtPricePaise < nextPricePaise
+  ) {
+    throw new ApiError(
+      400,
+      "Original price must be greater than or equal to selling price"
+    );
+  }
+
   return Product.findOneAndUpdate(
     { _id: id, isActive: true },
     { $set: data },
     {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }
   );
@@ -115,6 +161,6 @@ export async function archiveProduct(id: string) {
   return Product.findOneAndUpdate(
     { _id: id, isActive: true },
     { $set: { isActive: false } },
-    { new: true }
+    { returnDocument: "after" }
   );
 }

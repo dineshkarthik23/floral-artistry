@@ -12,14 +12,9 @@ import {
 } from "@/backend/middleware/auth.middleware";
 import { requireAdmin } from "@/backend/middleware/admin.middleware";
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const { searchParams } = new URL(request.url);
-
-    const includeInactive =
-      searchParams.get("includeInactive") === "true";
-
-    const categories = await getAllCategories(includeInactive);
+    const categories = await getAllCategories();
 
     return NextResponse.json({
       success: true,
