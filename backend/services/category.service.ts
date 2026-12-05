@@ -60,6 +60,19 @@ export async function getCategoryById(id: string) {
   return Category.findOne({ _id: id, isActive: true }).lean();
 }
 
+export async function getCategoryBySlug(slug: string) {
+  await connectDB();
+
+  if (!slug.trim()) {
+    return null;
+  }
+
+  return Category.findOne({
+    slug: slug.trim().toLowerCase(),
+    isActive: true,
+  }).lean();
+}
+
 export async function updateCategory(
   id: string,
   data: UpdateCategoryInput

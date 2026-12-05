@@ -18,7 +18,7 @@ export function Footer() {
             Explore
           </p>
           <div className="flex flex-col items-start gap-3 text-sm text-[var(--sand)]">
-            <Link href="#collections" className="hover:text-white">Collections</Link>
+            <Link href="/categories" className="hover:text-white">Collections</Link>
             <Link href="#story" className="hover:text-white">Our story</Link>
             <Link href="#journal" className="hover:text-white">Journal</Link>
           </div>

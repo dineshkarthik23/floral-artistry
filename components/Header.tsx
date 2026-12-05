@@ -7,7 +7,7 @@ import { BagIcon, CloseIcon, MenuIcon, UserIcon } from "@/components/Icons";
 
 const navigation = [
   { label: "Shop", href: "/products" },
-  { label: "Collections", href: "#collections" },
+  { label: "Collections", href: "/categories" },
   { label: "Our story", href: "#story" },
   { label: "Journal", href: "#journal" },
 ];
