@@ -34,6 +34,30 @@ export async function requireUser() {
   return session;
 }
 
+export async function requireCustomer() {
+  const session = await getServerSession(authOptions);
+
+  if (!session?.user?.id) {
+    throw new AuthorizationError("Authentication required", 401);
+  }
+
+  await connectDB();
+
+  const user = await User.findById(session.user.id)
+    .select("_id role isActive")
+    .lean();
+
+  if (!user || !user.isActive) {
+    throw new AuthorizationError("Authentication required", 401);
+  }
+
+  if (user.role !== "customer") {
+    throw new AuthorizationError("Customer access required", 403);
+  }
+
+  return session;
+}
+
 export function getAuthorizationError(error: unknown) {
   if (error instanceof AuthorizationError) {
     return {
