@@ -68,3 +68,29 @@ export function InstagramIcon(props: IconProps) {
     </svg>
   );
 }
+
+export function SearchIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <circle cx="10.8" cy="10.8" r="5.8" />
+      <path d="m15.2 15.2 4.3 4.3" />
+    </svg>
+  );
+}
+
+export function PhoneIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <path d="M7.2 4.5 9.5 4l2 4-1.7 1.6a13.5 13.5 0 0 0 4.6 4.6l1.6-1.7 4 2-.5 2.3a2 2 0 0 1-2.2 1.6A14.8 14.8 0 0 1 5.6 6.7a2 2 0 0 1 1.6-2.2Z" />
+    </svg>
+  );
+}
+
+export function MailIcon(props: IconProps) {
+  return (
+    <svg {...iconProps(props)}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2" />
+      <path d="m4.5 7 7.5 5.5L19.5 7" />
+    </svg>
+  );
+}

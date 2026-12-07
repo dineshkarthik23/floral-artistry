@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { connection } from "next/server";
 
-import { ArrowUpRightIcon } from "@/components/Icons";
+import { ArrowUpRightIcon, InstagramIcon, MailIcon, PhoneIcon } from "@/components/Icons";
 import { Button } from "@/components/Button";
 import { ProductCard } from "@/components/ProductCard";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -123,6 +123,29 @@ export default async function Home() {
       </section>
 
       <section id="story" className="mx-auto grid max-w-7xl gap-14 px-5 py-20 sm:px-8 md:grid-cols-[0.8fr_1.2fr] md:items-center lg:px-12 lg:py-32"><div className="relative aspect-square max-w-md overflow-hidden rounded-[2rem] bg-[var(--sand)]"><div className="absolute inset-8 rounded-[45%_55%_50%_50%] bg-[radial-gradient(circle_at_35%_25%,#fff7ef,transparent_19%),linear-gradient(145deg,#ead8cc,#a27466)]" /><p className="absolute bottom-6 left-6 text-xs font-semibold uppercase tracking-[0.2em] text-white/75">Studio notes / 01</p></div><div className="max-w-xl"><SectionHeading eyebrow="The studio" title="A little less perfect. A lot more personal." description="Resin has a way of holding onto a moment: a petal, a ripple, a glint of afternoon light. We make pieces that leave room for those small surprises, so every object feels like it belongs only to you." /><Button href="#collections" variant="text" className="mt-8">Explore the collections <span className="ml-2">↗</span></Button></div></section>
+      <section id="about-us" className="border-y border-[var(--line)] bg-[var(--paper)]">
+        <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 sm:px-8 md:grid-cols-[0.9fr_1.1fr] md:items-center lg:gap-20 lg:px-12 lg:py-28">
+          <div className="relative mx-auto aspect-[4/5] w-full max-w-md overflow-hidden rounded-[2rem] bg-[var(--sand)] shadow-[0_24px_70px_rgba(75,53,43,0.12)]">
+            <Image src="/images/meenakshi-about.png" alt="Meenakshi holding a handmade resin clock" fill sizes="(min-width: 768px) 42vw, 100vw" className="object-cover" />
+          </div>
+          <div className="max-w-xl">
+            <SectionHeading eyebrow="About us" title="Made from memories, with heart." />
+            <div className="mt-7 space-y-6 text-base leading-8 text-[var(--muted)] sm:text-lg">
+              <p>Hi, I&apos;m Meenakshi, a self-taught resin artist. ❤️ What began as a passion during my school days has now blossomed into my little business. I lovingly preserve your precious flowers and transform real blooms into timeless, handcrafted jewellery.</p>
+              <p className="font-serif text-2xl italic leading-9 text-[var(--brown)]">“Turning your beautiful memories into everlasting treasures, one bloom at a time.” 🌸</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="contact-us" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
+        <div className="mx-auto max-w-2xl text-center"><SectionHeading eyebrow="Contact us" title="Let’s make something meaningful." description="Have a question about preserving your flowers or finding the right piece? We would love to hear from you." /></div>
+        <div className="mt-14 grid gap-4 md:grid-cols-3">
+          <a href="tel:9952737222" className="group rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-7 text-center transition-colors hover:border-[var(--gold)]"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--blush)] text-[var(--brown)]"><PhoneIcon size={22} /></span><h3 className="mt-5 font-serif text-2xl text-[var(--ink)]">Phone</h3><p className="mt-2 text-sm text-[var(--muted)]">9952737222</p></a>
+          <a href="mailto:floralartistrybymeenu@gmail.com" className="group rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-7 text-center transition-colors hover:border-[var(--gold)]"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--blush)] text-[var(--brown)]"><MailIcon size={22} /></span><h3 className="mt-5 font-serif text-2xl text-[var(--ink)]">Email</h3><p className="mt-2 break-words text-sm text-[var(--muted)]">floralartistrybymeenu@gmail.com</p></a>
+          <a href="https://www.instagram.com/_floralartistry._/" target="_blank" rel="noreferrer" className="group rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-7 text-center transition-colors hover:border-[var(--gold)]"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[var(--blush)] text-[var(--brown)]"><InstagramIcon size={22} /></span><h3 className="mt-5 font-serif text-2xl text-[var(--ink)]">Instagram</h3><p className="mt-2 text-sm text-[var(--muted)]">@_floralartistry._</p></a>
+        </div>
+      </section>
     </div>
   );
 }
