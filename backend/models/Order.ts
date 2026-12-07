@@ -16,6 +16,8 @@ export type OrderPaymentStatus =
   | "failed"
   | "refunded";
 
+export type OrderInventoryState = "legacy_deducted" | "reserved" | "committed" | "released";
+
 export interface IOrderItemImage {
   url: string;
   publicId?: string;
@@ -46,6 +48,10 @@ export interface IOrder {
   userId: Types.ObjectId;
   orderNumber: string;
   idempotencyKey: string;
+  paymentCreationToken?: string;
+  paymentCreationStartedAt?: Date;
+  inventoryState: OrderInventoryState;
+  reservationExpiresAt?: Date;
   items: IOrderItem[];
   deliveryAddress: IOrderAddressSnapshot;
   subtotalPaise: number;
@@ -88,6 +94,10 @@ const OrderSchema = new Schema<IOrder>({
   userId: { type: Schema.Types.ObjectId, ref: "User", required: true, immutable: true },
   orderNumber: { type: String, required: true, unique: true, trim: true, immutable: true },
   idempotencyKey: { type: String, required: true, trim: true, maxlength: 100, immutable: true, select: false },
+  paymentCreationToken: { type: String, trim: true, maxlength: 100, select: false },
+  paymentCreationStartedAt: { type: Date, select: false },
+  inventoryState: { type: String, enum: ["legacy_deducted", "reserved", "committed", "released"], required: true },
+  reservationExpiresAt: { type: Date },
   items: { type: [OrderItemSchema], required: true, validate: { validator: (items: IOrderItem[]) => items.length > 0, message: "An order must contain at least one item" } },
   deliveryAddress: { type: OrderAddressSnapshotSchema, required: true, immutable: true },
   subtotalPaise: { type: Number, required: true, min: 0, validate: Number.isInteger, immutable: true },
@@ -104,7 +114,14 @@ OrderSchema.path("totalPaise").validate(function (value: number) {
 
 OrderSchema.index({ userId: 1, createdAt: -1 });
 OrderSchema.index({ orderStatus: 1, createdAt: -1 });
+OrderSchema.index({ inventoryState: 1, orderStatus: 1, reservationExpiresAt: 1 });
 OrderSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true });
+
+OrderSchema.pre("validate", function () {
+  if (this.inventoryState === "reserved" && !this.reservationExpiresAt) {
+    this.invalidate("reservationExpiresAt", "Reserved orders require a reservation expiry");
+  }
+});
 
 const Order: Model<IOrder> = mongoose.models.Order || mongoose.model<IOrder>("Order", OrderSchema);
 export default Order;

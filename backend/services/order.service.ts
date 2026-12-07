@@ -2,7 +2,7 @@ import mongoose, { Types } from "mongoose";
 
 import { connectDB } from "@/backend/config/db";
 import Order from "@/backend/models/Order";
-import Product from "@/backend/models/Product";
+import { reserveInventory } from "@/backend/services/inventory.service";
 import { createCheckoutQuote } from "@/backend/services/checkout.service";
 import { ApiError } from "@/backend/utils/api-error";
 import type { QuoteInput } from "@/backend/validations/checkout.validation";
@@ -31,23 +31,16 @@ export async function createOrder(userId: string, input: QuoteInput, idempotency
       }
 
       const quote = await createCheckoutQuote(userId, input, session);
-      for (const item of input.items) {
-        const updated = await Product.updateOne(
-          { _id: new Types.ObjectId(item.productId), isActive: true, stock: { $gte: item.quantity } },
-          { $inc: { stock: -item.quantity } },
-          { session }
-        );
-        if (updated.modifiedCount !== 1) {
-          throw new ApiError(409, `Stock changed while ordering product ${item.productId}; please refresh and try again`);
-        }
-      }
-
       let orderNumber = makeOrderNumber();
       while (await Order.exists({ orderNumber }).session(session)) orderNumber = makeOrderNumber();
+      const orderId = new Types.ObjectId();
+      const reservationExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+      await reserveInventory(session, orderId, input.items, reservationExpiresAt);
 
       const orderItems = quote.items.map((item) => ({ productId: new Types.ObjectId(item.productId), name: item.name, sku: item.sku, pricePaise: item.unitPricePaise, quantity: item.quantity, image: item.image }));
       const address = quote.address;
       const [order] = await Order.create([{
+        _id: orderId,
         userId: new Types.ObjectId(userId),
         orderNumber,
         idempotencyKey,
@@ -59,6 +52,8 @@ export async function createOrder(userId: string, input: QuoteInput, idempotency
         totalPaise: quote.totalPaise,
         orderStatus: "pending_payment",
         paymentStatus: "pending",
+        inventoryState: "reserved",
+        reservationExpiresAt,
       }], { session });
       const safeOrder = order.toObject() as unknown as Record<string, unknown>;
       delete safeOrder["idempotencyKey"];

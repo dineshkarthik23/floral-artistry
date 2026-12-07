@@ -10,6 +10,7 @@ import {
 } from "@/backend/validations/product.validation";
 import { slugify } from "@/backend/utils/slugify";
 import { ApiError } from "@/backend/utils/api-error";
+import { updateProductStockSafely } from "@/backend/services/inventory.service";
 
 export type ProductSort = "newest" | "price-asc" | "price-desc";
 
@@ -233,6 +234,10 @@ export async function updateProduct(
       400,
       "Original price must be greater than or equal to selling price"
     );
+  }
+
+  if (data.stock !== undefined) {
+    return updateProductStockSafely(id, productFilter, data as Record<string, unknown>);
   }
 
   return Product.findOneAndUpdate(
