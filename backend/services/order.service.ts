@@ -76,7 +76,7 @@ export async function createOrder(userId: string, input: QuoteInput, idempotency
 
 export async function listCustomerOrders(userId: string, page: number, limit: number) {
   await connectDB();
-  const filter = { userId: new Types.ObjectId(userId) };
+  const filter = { userId: new Types.ObjectId(userId), paymentStatus: "paid" as const };
   const skip = (page - 1) * limit;
   const [orders, total] = await Promise.all([
     Order.find(filter).select("-idempotencyKey -__v").sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -88,5 +88,5 @@ export async function listCustomerOrders(userId: string, page: number, limit: nu
 export async function getCustomerOrder(userId: string, orderId: string) {
   await connectDB();
   if (!Types.ObjectId.isValid(orderId)) return null;
-  return Order.findOne({ _id: orderId, userId: new Types.ObjectId(userId) }).select("-idempotencyKey -__v").lean();
+  return Order.findOne({ _id: orderId, userId: new Types.ObjectId(userId), paymentStatus: "paid" }).select("-idempotencyKey -__v").lean();
 }
