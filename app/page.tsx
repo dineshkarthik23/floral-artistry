@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
 
 import { ArrowUpRightIcon, InstagramIcon, MailIcon, PhoneIcon } from "@/components/Icons";
@@ -14,6 +15,7 @@ export const instant = false;
 type HomepageCategory = {
   id: string;
   name: string;
+  slug: string;
   description?: string;
   image?: string;
 };
@@ -30,12 +32,14 @@ type HomepageProduct = {
 function serializeCategory(category: {
   _id: unknown;
   name: string;
+  slug: string;
   description?: string;
   image?: string;
 }): HomepageCategory {
   return {
     id: String(category._id),
     name: category.name,
+    slug: category.slug,
     ...(category.description ? { description: category.description } : {}),
     ...(category.image ? { image: category.image } : {}),
   };
@@ -114,7 +118,7 @@ export default async function Home() {
         <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
           <SectionHeading eyebrow="A point of view" title="Pieces that let the room breathe." description="Explore the collections taking shape in the Floral Artistry studio, each one made with the same care as every individual piece." />
           {error ? <p className="mt-10 rounded-2xl border border-[#c98e83]/40 bg-[#f5e4df] px-5 py-4 text-sm text-[#7d4037]" role="alert">{error}</p> : null}
-          {categories.length > 0 ? <div className="mt-14 grid gap-5 md:grid-cols-3">{categories.map((category) => <a key={category.id} href="#collections" className="group block"><div className="relative aspect-[1.08] overflow-hidden rounded-[1.75rem] bg-[var(--sand)]">{category.image ? <CloudinaryImage src={category.image} alt={category.name} sizes="(min-width: 768px) 33vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-105" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.8),transparent_20%),linear-gradient(135deg,#d5c2b5,#8f6f62)]" aria-hidden="true" />}<div className="absolute inset-0 bg-gradient-to-t from-[var(--ink)]/75 via-transparent to-transparent" /><div className="absolute inset-x-6 bottom-6 flex items-end justify-between text-white"><div><p className="text-xs uppercase tracking-[0.18em] text-white/70">Collection</p><h3 className="mt-2 font-serif text-3xl tracking-[-0.04em]">{category.name}</h3></div><ArrowUpRightIcon className="mb-1 transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" /></div></div></a>)}</div> : <div className="mt-14 rounded-2xl border border-dashed border-[var(--line-strong)] px-6 py-12 text-center text-sm text-[var(--muted)]">Our collections are being prepared in the studio. Check back soon.</div>}
+          {categories.length > 0 ? <div className="mt-14 grid gap-5 md:grid-cols-3">{categories.map((category) => <Link key={category.id} href={`/categories/${category.slug}`} className="group block"><div className="relative aspect-[1.08] overflow-hidden rounded-[1.75rem] bg-[var(--sand)]">{category.image ? <CloudinaryImage src={category.image} alt={category.name} sizes="(min-width: 768px) 33vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-105" /> : <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.8),transparent_20%),linear-gradient(135deg,#d5c2b5,#8f6f62)]" aria-hidden="true" />}<div className="absolute inset-0 bg-gradient-to-t from-[var(--ink)]/75 via-transparent to-transparent" /><div className="absolute inset-x-6 bottom-6 flex items-end justify-between text-white"><div><p className="text-xs uppercase tracking-[0.18em] text-white/70">Collection</p><h3 className="mt-2 font-serif text-3xl tracking-[-0.04em]">{category.name}</h3></div><ArrowUpRightIcon className="mb-1 transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" /></div></div></Link>)}</div> : <div className="mt-14 rounded-2xl border border-dashed border-[var(--line-strong)] px-6 py-12 text-center text-sm text-[var(--muted)]">Our collections are being prepared in the studio. Check back soon.</div>}
         </div>
       </section>
 
