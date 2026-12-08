@@ -3,12 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { AddProductModal } from "@/app/admin/products/AddProductModal";
 import { EditProductModal } from "@/app/admin/products/EditProductModal";
-
-type ProductImage = {
-  url: string;
-  publicId: string;
-  isPrimary: boolean;
-};
+import { normalizeProductImages } from "@/backend/utils/product-images";
 
 type Product = {
   _id: string;
@@ -19,7 +14,9 @@ type Product = {
     name: string;
     slug: string;
   } | null;
-  images: ProductImage[];
+  images?: unknown;
+  image?: unknown;
+  imageUrl?: unknown;
   pricePaise: number;
   stock: number;
   isActive: boolean;
@@ -58,9 +55,8 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
 
 function ProductImage({ product }: { product: Product }) {
   const [hasError, setHasError] = useState(false);
-  const image =
-    product.images.find((productImage) => productImage.isPrimary) ??
-    product.images[0];
+  const images = normalizeProductImages(product);
+  const image = images.find((productImage) => productImage.isPrimary) ?? images[0];
 
   if (!image || hasError) {
     return (

@@ -11,6 +11,7 @@ import { ProductCard } from "@/components/ProductCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ProductGallery } from "@/app/products/[id]/ProductGallery";
 import { PurchasePanel } from "@/app/products/[id]/PurchasePanel";
+import { normalizeProductImages } from "@/backend/utils/product-images";
 
 export const instant = false;
 
@@ -58,11 +59,8 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
   const relatedProducts = categoryId
     ? await getRelatedProducts(categoryId, String(product._id), 4)
     : [];
-  const images = product.images.slice(0, 8).map((image) => ({
-    url: image.url,
-    publicId: image.publicId,
-  }));
-  const primaryImage = product.images.find((image) => image.isPrimary) ?? product.images[0];
+  const images = normalizeProductImages(product).slice(0, 8);
+  const primaryImage = images.find((image) => image.isPrimary) ?? images[0];
   const compareAtPrice = product.compareAtPricePaise;
   const hasDiscount = compareAtPrice !== undefined && compareAtPrice > product.pricePaise;
   const discountPercentage = hasDiscount
@@ -74,7 +72,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
       <main className="mx-auto max-w-7xl px-5 py-12 sm:px-8 lg:px-12 lg:py-20">
         <Link href="/products" className="text-sm text-[var(--brown)] underline decoration-[var(--gold)] underline-offset-8">Back to shop</Link>
         <div className="mt-10 grid gap-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-20">
-          <ProductGallery images={images} name={product.name} />
+          <ProductGallery key={String(product._id)} images={images} name={product.name} />
 
           <div className="self-center">
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--gold-dark)]">{category?.name ?? "Floral Artistry"}</p>
@@ -96,7 +94,7 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
         </div>
       </main>
 
-      {relatedProducts.length > 0 ? <section className="border-t border-[var(--line)] bg-[var(--paper)]"><div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-12 lg:py-24"><SectionHeading eyebrow="You may also like" title="More pieces from this collection." /><div className="mt-12 grid gap-7 sm:grid-cols-2 lg:grid-cols-4">{relatedProducts.map((related) => { const relatedCategory = related.category as unknown as { name?: string } | null; const relatedImage = related.images.find((image) => image.isPrimary) ?? related.images[0]; return <ProductCard key={String(related._id)} name={related.name} category={relatedCategory?.name ?? "Floral Artistry"} price={currencyFormatter.format(related.pricePaise / 100)} imageUrl={relatedImage?.url} href={`/products/${String(related._id)}`} outOfStock={related.stock <= 0} />; })}</div></div></section> : null}
+      {relatedProducts.length > 0 ? <section className="border-t border-[var(--line)] bg-[var(--paper)]"><div className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:px-12 lg:py-24"><SectionHeading eyebrow="You may also like" title="More pieces from this collection." /><div className="mt-12 grid gap-7 sm:grid-cols-2 lg:grid-cols-4">{relatedProducts.map((related) => { const relatedCategory = related.category as unknown as { name?: string } | null; const relatedImages = normalizeProductImages(related); const relatedImage = relatedImages.find((image) => image.isPrimary) ?? relatedImages[0]; return <ProductCard key={String(related._id)} name={related.name} category={relatedCategory?.name ?? "Floral Artistry"} price={currencyFormatter.format(related.pricePaise / 100)} imageUrl={relatedImage?.url} href={`/products/${String(related._id)}`} outOfStock={related.stock <= 0} />; })}</div></div></section> : null}
     </div>
   );
 }

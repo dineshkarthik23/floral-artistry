@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useCart } from "@/components/cart/CartProvider";
 import type { CartItem } from "@/types/cart";
+import { normalizeProductImages } from "@/backend/utils/product-images";
 
 type CurrentProduct = {
   id: string;
@@ -23,7 +24,9 @@ type ProductResponse = {
     name: string;
     pricePaise: number;
     stock: number;
-    images?: Array<{ url: string; isPrimary: boolean }>;
+    images?: unknown;
+    image?: unknown;
+    imageUrl?: unknown;
   };
 };
 
@@ -75,7 +78,8 @@ export function CartView() {
             if (response.status === 404) return [item.productId, null] as const;
             const payload = (await response.json()) as ProductResponse;
             if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message ?? "Unable to refresh cart items");
-            const image = payload.data.images?.find((entry) => entry.isPrimary) ?? payload.data.images?.[0];
+            const images = normalizeProductImages(payload.data);
+            const image = images.find((entry) => entry.isPrimary) ?? images[0];
             return [item.productId, { id: payload.data._id, name: payload.data.name, pricePaise: payload.data.pricePaise, stock: payload.data.stock, imageUrl: image?.url }] as const;
           })
         );

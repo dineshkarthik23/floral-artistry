@@ -11,6 +11,7 @@ import {
 import { slugify } from "@/backend/utils/slugify";
 import { ApiError } from "@/backend/utils/api-error";
 import { updateProductStockSafely } from "@/backend/services/inventory.service";
+import { normalizeProductImages } from "@/backend/utils/product-images";
 
 export type ProductSort = "newest" | "price-asc" | "price-desc";
 
@@ -103,7 +104,10 @@ export async function getAllProducts(
   ]);
 
   return {
-    products,
+    products: products.map((product) => ({
+      ...product,
+      images: normalizeProductImages(product),
+    })),
     pagination: {
       total,
       page,
@@ -118,7 +122,7 @@ export async function getFeaturedProducts(limit = 3) {
 
   const activeCategoryIds = await Category.find({ isActive: true }).distinct("_id");
 
-  return Product.find({
+  const products = await Product.find({
     isActive: true,
     isFeatured: true,
     category: { $in: activeCategoryIds },
@@ -132,6 +136,11 @@ export async function getFeaturedProducts(limit = 3) {
     .sort({ createdAt: -1 })
     .limit(Math.min(12, Math.max(1, limit)))
     .lean();
+
+  return products.map((product) => ({
+    ...product,
+    images: normalizeProductImages(product),
+  }));
 }
 
 export async function getProductById(id: string) {
@@ -141,12 +150,16 @@ export async function getProductById(id: string) {
     return null;
   }
 
-  return Product.findOne({
+  const product = await Product.findOne({
     _id: id,
     isActive: true,
   })
     .populate({path: "category", model: Category, select: "name slug",})
     .lean();
+
+  return product
+    ? { ...product, images: normalizeProductImages(product) }
+    : null;
 }
 
 export async function getRelatedProducts(
@@ -172,7 +185,7 @@ export async function getRelatedProducts(
     return [];
   }
 
-  return Product.find({
+  const products = await Product.find({
     _id: { $ne: new Types.ObjectId(excludeProductId) },
     category: new Types.ObjectId(categoryId),
     isActive: true,
@@ -186,6 +199,11 @@ export async function getRelatedProducts(
     .sort({ createdAt: -1 })
     .limit(Math.min(8, Math.max(1, limit)))
     .lean();
+
+  return products.map((product) => ({
+    ...product,
+    images: normalizeProductImages(product),
+  }));
 }
 
 export async function updateProduct(
@@ -237,17 +255,25 @@ export async function updateProduct(
   }
 
   if (data.stock !== undefined) {
-    return updateProductStockSafely(id, productFilter, data as Record<string, unknown>);
+    return updateProductStockSafely(
+      id,
+      productFilter,
+      data as Record<string, unknown>
+    );
   }
 
-  return Product.findOneAndUpdate(
+  const updatedProduct = await Product.findOneAndUpdate(
     productFilter,
     { $set: data },
     {
       returnDocument: "after",
       runValidators: true,
     }
-  );
+  ).lean();
+
+  return updatedProduct
+    ? { ...updatedProduct, images: normalizeProductImages(updatedProduct) }
+    : null;
 }
 
 export async function archiveProduct(id: string) {

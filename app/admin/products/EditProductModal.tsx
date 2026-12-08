@@ -1,6 +1,11 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  ManagedProductImage,
+  ProductImageManager,
+} from "@/app/admin/products/ProductImageManager";
+import { normalizeProductImages } from "@/backend/utils/product-images";
 
 type ProductImage = {
   url: string;
@@ -13,7 +18,9 @@ type ProductForEdit = {
   name: string;
   description: string;
   category: { _id: string; name: string } | null;
-  images: ProductImage[];
+  images?: unknown;
+  image?: unknown;
+  imageUrl?: unknown;
   pricePaise: number;
   compareAtPricePaise?: number;
   stock: number;
@@ -23,6 +30,7 @@ type ProductForEdit = {
 type Category = { _id: string; name: string };
 type ApiResponse = { success: boolean; message?: string; data?: Category[] };
 type UploadResponse = { success: boolean; message?: string; data?: { url: string; publicId: string } };
+type EditableImage = ManagedProductImage & { retainedImage?: ProductImage };
 
 type EditProductModalProps = {
   product: ProductForEdit;
@@ -53,13 +61,25 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
   );
   const [stock, setStock] = useState(String(product.stock));
   const [isFeatured, setIsFeatured] = useState(product.isFeatured);
-  const [retainedImages, setRetainedImages] = useState<ProductImage[]>(product.images);
-  const [newFiles, setNewFiles] = useState<File[]>([]);
-  const [primaryKey, setPrimaryKey] = useState(
-    product.images.find((image) => image.isPrimary)?.publicId ?? product.images[0]?.publicId ?? ""
-  );
+  const [images, setImages] = useState<EditableImage[]>(() => {
+    const normalized = normalizeProductImages(product);
+    return normalized.map((image, index) => ({
+      key: `existing:${index}:${image.publicId}`,
+      src: image.url,
+      label: `Existing image ${index + 1}`,
+      retainedImage: image,
+    }));
+  });
+  const [primaryKey, setPrimaryKey] = useState(() => {
+    const normalized = normalizeProductImages(product);
+    const primaryIndex = normalized.findIndex((image) => image.isPrimary);
+    const index = primaryIndex < 0 ? 0 : primaryIndex;
+    return normalized[index] ? `existing:${index}:${normalized[index].publicId}` : "";
+  });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const nextImageKey = useRef(0);
+  const objectUrls = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
@@ -79,10 +99,18 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
     return () => { cancelled = true; };
   }, []);
 
+  useEffect(
+    () => () => {
+      for (const url of objectUrls.current) URL.revokeObjectURL(url);
+      objectUrls.current.clear();
+    },
+    []
+  );
+
   function handleNewFiles(files: FileList | null) {
     if (!files) return;
     const selected = Array.from(files);
-    if (retainedImages.length + newFiles.length + selected.length > maxImages) {
+    if (images.length + selected.length > maxImages) {
       setError(`A product can have no more than ${maxImages} images.`);
       return;
     }
@@ -91,22 +119,41 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
       return;
     }
     setError(null);
-    setNewFiles((current) => [...current, ...selected]);
+    const added = selected.map((file) => ({
+      key: `new:${nextImageKey.current++}`,
+      src: URL.createObjectURL(file),
+      label: file.name,
+      file,
+    }));
+    for (const image of added) objectUrls.current.add(image.src);
+    setImages((current) => [...current, ...added]);
+    setPrimaryKey((current) => current || added[0]?.key || "");
   }
 
-  function removeExistingImage(publicId: string) {
-    setRetainedImages((current) => current.filter((image) => image.publicId !== publicId));
-    if (primaryKey === publicId) setPrimaryKey("");
+  function removeImage(key: string) {
+    const removed = images.find((image) => image.key === key);
+    if (removed?.file) {
+      URL.revokeObjectURL(removed.src);
+      objectUrls.current.delete(removed.src);
+    }
+    const remaining = images.filter((image) => image.key !== key);
+    setImages(remaining);
+    if (primaryKey === key) setPrimaryKey(remaining[0]?.key ?? "");
   }
 
-  function removeNewImage(index: number) {
-    setNewFiles((current) => current.filter((_, currentIndex) => currentIndex !== index));
-    if (primaryKey === `new:${index}`) setPrimaryKey("");
+  function moveImage(fromIndex: number, toIndex: number) {
+    if (toIndex < 0 || toIndex >= images.length) return;
+    const reordered = [...images];
+    const [image] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, image);
+    setImages(reordered);
   }
 
   async function uploadNewImages() {
-    const uploaded: ProductImage[] = [];
-    for (const [index, file] of newFiles.entries()) {
+    const uploadedByKey = new Map<string, ProductImage>();
+    for (const [index, image] of images.entries()) {
+      const file = image.file;
+      if (!file) continue;
       const formData = new FormData();
       formData.append("file", file);
       formData.append("folder", "products");
@@ -115,9 +162,13 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
       if (!response.ok || !payload.success || !payload.data?.url || !payload.data.publicId) {
         throw new Error(payload.message ?? `Unable to upload image ${index + 1}`);
       }
-      uploaded.push({ url: payload.data.url, publicId: payload.data.publicId, isPrimary: false });
+      uploadedByKey.set(image.key, {
+        url: payload.data.url,
+        publicId: payload.data.publicId,
+        isPrimary: false,
+      });
     }
-    return uploaded;
+    return uploadedByKey;
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -140,15 +191,13 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
     setSaving(true);
     try {
       const uploaded = await uploadNewImages();
-      const allImages = [...retainedImages, ...uploaded];
-      const selectedPrimaryKey = primaryKey || retainedImages[0]?.publicId || (uploaded.length > 0 ? `new:0` : "");
-      const images = allImages.map((image, index) => ({
-        ...image,
-        isPrimary:
-          (index < retainedImages.length
-            ? image.publicId
-            : `new:${index - retainedImages.length}`) === selectedPrimaryKey,
-      }));
+      const productImages = images.map((image) => {
+        const productImage = image.retainedImage ?? uploaded.get(image.key);
+        if (!productImage) {
+          throw new Error(`Image ${image.label} was not uploaded`);
+        }
+        return { ...productImage, isPrimary: image.key === primaryKey };
+      });
       const response = await fetch(`/api/products/${product._id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -159,7 +208,7 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
           pricePaise,
           ...(compareAtPricePaise !== undefined && compareAtPricePaise !== null ? { compareAtPricePaise } : {}),
           stock: stockNumber,
-          images,
+          images: productImages,
           isFeatured,
         }),
       });
@@ -191,7 +240,7 @@ export function EditProductModal({ product, onClose, onSaved }: EditProductModal
             <div><label htmlFor="edit-product-compare-price" className="mb-2 block text-sm font-medium text-[var(--ink)]">Compare-at price (INR)</label><input id="edit-product-compare-price" type="number" min="0.01" step="0.01" value={compareAtPrice} onChange={(event) => setCompareAtPrice(event.target.value)} className="min-h-12 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--ivory)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--gold)] focus:ring-2 focus:ring-[var(--gold-light)]" /></div>
             <div><label htmlFor="edit-product-stock" className="mb-2 block text-sm font-medium text-[var(--ink)]">Stock quantity</label><input id="edit-product-stock" required type="number" min="0" step="1" value={stock} onChange={(event) => setStock(event.target.value)} className="min-h-12 w-full rounded-xl border border-[var(--line-strong)] bg-[var(--ivory)] px-4 text-sm text-[var(--ink)] outline-none focus:border-[var(--gold)] focus:ring-2 focus:ring-[var(--gold-light)]" /></div>
           </div>
-          <div><label htmlFor="edit-product-images" className="mb-2 block text-sm font-medium text-[var(--ink)]">Product images <span className="font-normal text-[var(--muted)]">(retain, remove or add up to 8)</span></label><input id="edit-product-images" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => handleNewFiles(event.target.files)} className="block w-full rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--ivory)] p-4 text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--blush)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--brown)]" /><div className="mt-3 space-y-2">{retainedImages.map((image) => <div key={image.publicId} className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--ivory)] px-3 py-2 text-sm"><input type="radio" name="edit-primary-image" checked={primaryKey === image.publicId} onChange={() => setPrimaryKey(image.publicId)} /><span className="truncate text-[var(--brown)]">Existing image</span><button type="button" disabled={saving} onClick={() => removeExistingImage(image.publicId)} className="ml-auto text-xs text-[#7d4037] hover:underline">Remove</button></div>)}{newFiles.map((file, index) => <div key={`${file.name}-${index}`} className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--ivory)] px-3 py-2 text-sm"><input type="radio" name="edit-primary-image" checked={primaryKey === `new:${index}`} onChange={() => setPrimaryKey(`new:${index}`)} /><span className="truncate text-[var(--brown)]">{file.name}</span><button type="button" disabled={saving} onClick={() => removeNewImage(index)} className="ml-auto text-xs text-[#7d4037] hover:underline">Remove</button></div>)}</div><p className="mt-2 text-xs text-[var(--muted)]">Retained images keep their existing Cloudinary URL and public ID. New images upload only when saved.</p></div>
+          <div><label htmlFor="edit-product-images" className="mb-2 block text-sm font-medium text-[var(--ink)]">Product images <span className="font-normal text-[var(--muted)]">(up to 8)</span></label><input id="edit-product-images" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={saving || images.length >= maxImages} onChange={(event) => { handleNewFiles(event.target.files); event.currentTarget.value = ""; }} className="block w-full rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--ivory)] p-4 text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--blush)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--brown)]" /><p className="mt-2 text-xs text-[var(--muted)]">JPEG, PNG or WebP, up to 5 MB each. Drag previews to reorder or use the arrow controls.</p><ProductImageManager images={images} primaryKey={primaryKey} idPrefix="edit-product" disabled={saving} onRemove={removeImage} onMove={moveImage} onPrimaryChange={setPrimaryKey} /><p className="mt-2 text-xs text-[var(--muted)]">New images upload only when saved; retained images keep their existing Cloudinary URL and public ID.</p></div>
           <label className="flex items-center gap-3 text-sm text-[var(--brown)]"><input type="checkbox" checked={isFeatured} onChange={(event) => setIsFeatured(event.target.checked)} className="h-4 w-4 accent-[var(--brown)]" /> Feature this product</label>
           {error ? <p className="rounded-xl border border-[#c98e83]/40 bg-[#f5e4df] px-4 py-3 text-sm text-[#7d4037]" role="alert">{error}</p> : null}
           <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end"><button type="button" onClick={onClose} disabled={saving} className="min-h-12 rounded-full border border-[var(--line-strong)] px-6 text-sm text-[var(--brown)] hover:border-[var(--gold)] hover:bg-[var(--blush)] disabled:opacity-40">Cancel</button><button type="submit" disabled={saving || categoriesLoading || categories.length === 0} className="min-h-12 rounded-full bg-[var(--ink)] px-6 text-sm font-medium text-[var(--ivory)] hover:bg-[var(--brown)] disabled:cursor-not-allowed disabled:opacity-60">{saving ? "Uploading and saving…" : "Save changes"}</button></div>

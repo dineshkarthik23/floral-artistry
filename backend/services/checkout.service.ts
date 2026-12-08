@@ -5,6 +5,7 @@ import Address from "@/backend/models/Address";
 import Category from "@/backend/models/Category";
 import Product from "@/backend/models/Product";
 import { ApiError } from "@/backend/utils/api-error";
+import { normalizeProductImages } from "@/backend/utils/product-images";
 import type { QuoteInput } from "@/backend/validations/checkout.validation";
 
 export async function createCheckoutQuote(userId: string, input: QuoteInput, session?: ClientSession) {
@@ -22,7 +23,7 @@ export async function createCheckoutQuote(userId: string, input: QuoteInput, ses
 
   const productIds = input.items.map((item) => new Types.ObjectId(item.productId));
   const productsQuery = Product.find({ _id: { $in: productIds }, isActive: true })
-    .select("name sku pricePaise stock images category")
+    .select("name sku pricePaise stock images image imageUrl category")
     .lean();
   if (session) productsQuery.session(session);
   const products = await productsQuery;
@@ -49,7 +50,8 @@ export async function createCheckoutQuote(userId: string, input: QuoteInput, ses
       continue;
     }
 
-    const image = product.images.find((entry) => entry.isPrimary) ?? product.images[0];
+    const images = normalizeProductImages(product);
+    const image = images.find((entry) => entry.isPrimary) ?? images[0];
     quoteItems.push({
       productId: product._id.toString(),
       name: product.name,

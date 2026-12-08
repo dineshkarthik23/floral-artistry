@@ -1,13 +1,17 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import {
+  ManagedProductImage,
+  ProductImageManager,
+} from "@/app/admin/products/ProductImageManager";
 
 type Category = {
   _id: string;
   name: string;
 };
 
-type ImageMetadata = {
+type ProductImage = {
   url: string;
   publicId: string;
   isPrimary: boolean;
@@ -57,10 +61,12 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
   const [compareAtPrice, setCompareAtPrice] = useState("");
   const [stock, setStock] = useState("0");
   const [isFeatured, setIsFeatured] = useState(false);
-  const [imageFiles, setImageFiles] = useState<File[]>([]);
-  const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
+  const [images, setImages] = useState<ManagedProductImage[]>([]);
+  const [primaryKey, setPrimaryKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const nextImageKey = useRef(0);
+  const objectUrls = useRef(new Set<string>());
 
   useEffect(() => {
     let cancelled = false;
@@ -92,11 +98,19 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
     };
   }, []);
 
+  useEffect(
+    () => () => {
+      for (const url of objectUrls.current) URL.revokeObjectURL(url);
+      objectUrls.current.clear();
+    },
+    []
+  );
+
   function handleImagesChange(files: FileList | null) {
     if (!files) return;
 
     const selectedFiles = Array.from(files);
-    if (selectedFiles.length > maxImages) {
+    if (images.length + selectedFiles.length > maxImages) {
       setError(`Select no more than ${maxImages} product images.`);
       return;
     }
@@ -113,14 +127,23 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
     }
 
     setError(null);
-    setImageFiles(selectedFiles);
-    setPrimaryImageIndex(0);
+    const newImages = selectedFiles.map((file) => ({
+      key: `new:${nextImageKey.current++}`,
+      src: URL.createObjectURL(file),
+      label: file.name,
+      file,
+    }));
+    for (const image of newImages) objectUrls.current.add(image.src);
+    setImages((current) => [...current, ...newImages]);
+    setPrimaryKey((current) => current || newImages[0]?.key || "");
   }
 
   async function uploadImages() {
-    const uploadedImages: ImageMetadata[] = [];
+    const uploadedByKey = new Map<string, ProductImage>();
 
-    for (const [index, file] of imageFiles.entries()) {
+    for (const [index, image] of images.entries()) {
+      const file = image.file;
+      if (!file) continue;
       const formData = new FormData();
       formData.append("file", file);
       formData.append("folder", "products");
@@ -135,14 +158,39 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
         throw new Error(payload.message ?? `Unable to upload image ${index + 1}`);
       }
 
-      uploadedImages.push({
+      uploadedByKey.set(image.key, {
         url: payload.data.url,
         publicId: payload.data.publicId,
-        isPrimary: index === primaryImageIndex,
+        isPrimary: false,
       });
     }
 
-    return uploadedImages;
+    return images.map((image) => {
+      const uploaded = uploadedByKey.get(image.key);
+      if (!uploaded) {
+        throw new Error(`Image ${image.label} was not uploaded`);
+      }
+      return { ...uploaded, isPrimary: image.key === primaryKey };
+    });
+  }
+
+  function removeImage(key: string) {
+    const removed = images.find((image) => image.key === key);
+    if (removed) {
+      URL.revokeObjectURL(removed.src);
+      objectUrls.current.delete(removed.src);
+    }
+    const remaining = images.filter((image) => image.key !== key);
+    setImages(remaining);
+    if (primaryKey === key) setPrimaryKey(remaining[0]?.key ?? "");
+  }
+
+  function moveImage(fromIndex: number, toIndex: number) {
+    if (toIndex < 0 || toIndex >= images.length) return;
+    const reordered = [...images];
+    const [image] = reordered.splice(fromIndex, 1);
+    reordered.splice(toIndex, 0, image);
+    setImages(reordered);
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -189,7 +237,7 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
       setError("Stock quantity must be a whole number of zero or more.");
       return;
     }
-    if (imageFiles.length > maxImages) {
+    if (images.length > maxImages) {
       setError(`Select no more than ${maxImages} product images.`);
       return;
     }
@@ -291,9 +339,17 @@ export function AddProductModal({ onClose, onSaved }: AddProductModalProps) {
 
           <div>
             <label htmlFor="product-images" className="mb-2 block text-sm font-medium text-[var(--ink)]">Product images <span className="font-normal text-[var(--muted)]">(optional, up to 8)</span></label>
-            <input id="product-images" type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => handleImagesChange(event.target.files)} className="block w-full rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--ivory)] p-4 text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--blush)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--brown)]" />
-            <p className="mt-2 text-xs text-[var(--muted)]">JPEG, PNG or WebP, up to 5 MB each. The first image is primary by default.</p>
-            {imageFiles.length > 0 ? <div className="mt-3 space-y-2">{imageFiles.map((file, index) => <label key={`${file.name}-${index}`} className="flex cursor-pointer items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--ivory)] px-3 py-2 text-sm text-[var(--brown)]"><input type="radio" name="primary-product-image" checked={primaryImageIndex === index} onChange={() => setPrimaryImageIndex(index)} /> <span className="truncate">{file.name}</span><span className="ml-auto text-xs text-[var(--muted)]">{primaryImageIndex === index ? "Primary" : "Set primary"}</span></label>)}</div> : null}
+            <input id="product-images" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={saving || images.length >= maxImages} onChange={(event) => { handleImagesChange(event.target.files); event.currentTarget.value = ""; }} className="block w-full rounded-xl border border-dashed border-[var(--line-strong)] bg-[var(--ivory)] p-4 text-sm text-[var(--muted)] file:mr-3 file:rounded-full file:border-0 file:bg-[var(--blush)] file:px-4 file:py-2 file:text-sm file:font-medium file:text-[var(--brown)]" />
+            <p className="mt-2 text-xs text-[var(--muted)]">JPEG, PNG or WebP, up to 5 MB each. Choose a primary image and drag previews to reorder.</p>
+            <ProductImageManager
+              images={images}
+              primaryKey={primaryKey}
+              idPrefix="add-product"
+              disabled={saving}
+              onRemove={removeImage}
+              onMove={moveImage}
+              onPrimaryChange={setPrimaryKey}
+            />
           </div>
 
           <label className="flex items-center gap-3 text-sm text-[var(--brown)]"><input type="checkbox" checked={isFeatured} onChange={(event) => setIsFeatured(event.target.checked)} className="h-4 w-4 accent-[var(--brown)]" /> Feature this product</label>
