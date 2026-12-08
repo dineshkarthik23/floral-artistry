@@ -1,8 +1,8 @@
-import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 
 import { getAllCategories } from "@/backend/services/category.service";
+import { CloudinaryImage } from "@/components/CloudinaryImage";
 import { SectionHeading } from "@/components/SectionHeading";
 
 export const instant = false;
@@ -38,7 +38,7 @@ export default async function CategoriesPage() {
                   <article className="overflow-hidden rounded-[2rem] border border-[var(--line)] bg-[var(--paper)] transition-shadow duration-300 group-hover:shadow-[0_18px_50px_rgba(60,43,34,0.1)]">
                     <div className="relative aspect-[1.1] overflow-hidden bg-[var(--blush)]">
                       {category.image ? (
-                        <Image src={category.image} alt={category.name} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <CloudinaryImage src={category.image} alt={category.name} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />
                       ) : (
                         <div className="absolute inset-0 bg-[radial-gradient(circle_at_25%_20%,rgba(255,255,255,0.85),transparent_20%),linear-gradient(135deg,#d5c2b5,#8f6f62)]" aria-hidden="true" />
                       )}
