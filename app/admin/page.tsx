@@ -13,7 +13,7 @@ const quickLinks = [
   },
   {
     label: "Orders",
-    description: "Order management will arrive in the next phase.",
+    description: "Review verified payments and manage order fulfillment.",
     href: "/admin/orders",
   },
 ];
@@ -29,8 +29,8 @@ export default function AdminDashboardPage() {
           Welcome back to the studio.
         </h1>
         <p className="mt-4 max-w-2xl text-base leading-7 text-[var(--muted)]">
-          Your store workspace is ready. Product, category and order management
-          will be added here as each part of the shop takes shape.
+          Your store workspace is ready. Manage the collection, organize
+          categories and move paid orders through fulfillment.
         </p>
       </div>
 
